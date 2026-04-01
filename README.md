@@ -84,7 +84,7 @@ Exemplo de estrutura de resposta:
                 "quantity": 0
             }
         ],
-        "annomalies": [
+        "anomalies": [
             {
                 "product_id": "B2",
                 "product_name": "Widget_3",
