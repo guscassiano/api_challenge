@@ -1,14 +1,8 @@
 import codecs
 import csv
-import logging
 
 from fastapi import FastAPI, HTTPException, UploadFile, status
 
-logging.basicConfig(
-    filename="error_logs.log",
-    format="%(asctime)s - %(levelname)s: %(message)s",
-    level=logging.ERROR,
-)
 app = FastAPI()
 
 
@@ -20,10 +14,11 @@ async def upload_inventory(file: UploadFile):
             detail="Only CSV file is accepted.",
         )
 
+    item = []
     stock = []
     low_stock = []
-    anomalies = []
-    inventory_state = {}
+    annomalies = []
+    product = {}
 
     content = csv.DictReader(
         codecs.iterdecode(file.file, encoding="utf-8"), delimiter=";"
@@ -31,40 +26,40 @@ async def upload_inventory(file: UploadFile):
 
     for i, row in enumerate(content):
         try:
-            product_id = row.get("product_id")
-            quantity = int(row.get("quantity"))
-            movement_type = row.get("type")
+            row["quantity"] = int(row.get("quantity"))
 
-            if not product_id in inventory_state:
-                inventory_state[product_id] = {
-                    "product_id": product_id,
-                    "product_name": row.get("product_name"),
-                    "quantity": 0,
-                }
-            if movement_type == "in":
-                inventory_state[product_id]["quantity"] += quantity
-            elif movement_type == "out":
-                inventory_state[product_id]["quantity"] -= quantity
-
-        except ValueError as v:
-            logging.error(f"{file.filename} has a invalid data in line {i}: {v}")
-            continue
+            if not row.get("product_id") in product:
+                if row.get("type") == "in":
+                    product[row.get("product_id")] = row["quantity"]
+                else:
+                    product[row.get("product_id")] = -row["quantity"]
+                item.append(row)
+            else:
+                if row.get("type") == "in":
+                    product[row.get("product_id")] += row.get("quantity")
+                else:
+                    product[row.get("product_id")] -= row.get("quantity")
 
         except Exception as e:
-            logging.error(f"{file.filename} has problem in line {i}: {e}")
+            print(f"\033[31m{file.filename} has a invalid data in line {i}: {e}")
             continue
 
-    for prod_id, data in inventory_state.items():
-        if data["quantity"] >= 10:
-            stock.append(data)
-        elif data["quantity"] < 0:
-            data["message"] = "Stock went negative"
-            anomalies.append(data)
+    for prod in item:
+        prod["quantity"] = product[prod.get("product_id")]
+        prod.pop("timestamp", None)
+        prod.pop("type", None)
+
+        if prod["quantity"] >= 10:
+            stock.append(prod)
+        elif prod["quantity"] < 0:
+            prod.pop("quantity", None)
+            prod["message"] = "Stock went negative"
+            annomalies.append(prod)
         else:
-            low_stock.append(data)
+            low_stock.append(prod)
 
     return {
         "stock": stock,
         "low_stock": low_stock,
-        "anomalies": anomalies,
+        "annomalies": annomalies,
     }
