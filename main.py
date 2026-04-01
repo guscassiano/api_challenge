@@ -17,7 +17,7 @@ async def upload_inventory(file: UploadFile):
     item = []
     stock = []
     low_stock = []
-    annomalies = []
+    anomalies = []
     product = {}
 
     content = csv.DictReader(
@@ -54,12 +54,12 @@ async def upload_inventory(file: UploadFile):
         elif prod["quantity"] < 0:
             prod.pop("quantity", None)
             prod["message"] = "Stock went negative"
-            annomalies.append(prod)
+            anomalies.append(prod)
         else:
             low_stock.append(prod)
 
     return {
         "stock": stock,
         "low_stock": low_stock,
-        "annomalies": annomalies,
+        "anomalies": anomalies,
     }
